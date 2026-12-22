@@ -3,24 +3,31 @@ import Brillo.Interface.Pure.Game
 import Data.String (fromString)
 import GHC.Float (int2Float)
 import GHC.Float.RealFracMethods (float2Int)
-import Data.Map as M ( Map, fromList, lookup, update)
+import Data.Map as M ( Map, fromList, lookup, update, (!))
 import Brillo.Interface.IO.Game (playIO)
+import System.Random
 
 
-data World = World { table :: M.Map (Int, Int) Int, cursor_x :: Int, cursor_y :: Int }
+type NanpreTable = M.Map (Int, Int) Int
 
-main :: IO ()
-main = playIO (InWindow (fromString "nanpure simu") (750, 500) (120,100)) white 30
-            initWorld
-            renderWorld     
-            eventHandler
-            tickHandler     
-            
+data World = World { table :: NanpreTable, cursor_x :: Int, cursor_y :: Int }
+
 globalScale :: Float
 globalScale = 0.5
 
-initWorld :: World
-initWorld = World { table = M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]] , cursor_x = 0, cursor_y = 0 }
+main :: IO ()
+main = do
+  w <- initWorld =<< randomRIO (0, length sampleDatas - 1)
+  playIO (InWindow (fromString "nanpure simu") (750, 500) (120,100)) white 30
+    w
+    renderWorld     
+    eventHandler
+    tickHandler     
+            
+
+initWorld :: Int -> IO World
+initWorld r = do
+  pure $ World { table = fst (sampleDatas ! r) , cursor_x = 0, cursor_y = 0 }
 -- initWorld = World { table = sampleData , cursor_x = 0, cursor_y = 0 }
 
 renderWorld :: World -> IO Picture
@@ -62,11 +69,11 @@ eventHandler (EventKey (MouseButton LeftButton) Down _ (mx, my)) w
           my' = float2Int $ (my + 450 * globalScale) / (100 * globalScale)
       pure $ w {cursor_x = mx', cursor_y = my'}
   | 250 * globalScale <= mx && mx < 650 * globalScale &&
-    - (450 * globalScale) <= my && my < - (350 * globalScale) = do 
-      pure $ w { table = sampleData}
+    - (450 * globalScale) <= my && my < - (350 * globalScale) = do -- Random
+      initWorld =<< randomRIO (0, length sampleDatas - 1)
   | 250 * globalScale <= mx && mx < 650 * globalScale &&
-    - (350 * globalScale) <= my && my < - (250 * globalScale) = do 
-      pure $ w { table = M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]]}
+    - (350 * globalScale) <= my && my < - (250 * globalScale) = do --Clear
+      pure $ w { table = emptyData}
   | otherwise = pure w
 eventHandler (EventKey (Char c) Down _ _) w@World { table = t, cursor_x = cx, cursor_y = cy } 
   | c == 'd' = pure $ w { cursor_x = min 8 $ cx + 1 }
@@ -95,10 +102,10 @@ eventHandler (EventKey (SpecialKey c) Down _ _) w@World { table = t, cursor_x = 
   | c == KeyPad8 = pure $ w { table = M.update (\_ -> Just 8) (cx,cy) t } 
   | c == KeyPad9 = pure $ w { table = M.update (\_ -> Just 9) (cx,cy) t } 
 
-  
-eventHandler _ w = pure w
+eventHandler _ w =  pure w
 
-checkTable :: M.Map (Int, Int) Int -> Bool
+
+checkTable :: NanpreTable -> Bool
 checkTable t = 
   let initcount = M.fromList [(i, 0) | i <- [1..9]] :: M.Map Int Int
       rs = 
@@ -137,20 +144,25 @@ checkTable t =
 
 
 tickHandler :: Float -> World -> IO World
-tickHandler _ = pure
+tickHandler _  = pure
 
 
-sampleData :: M.Map (Int, Int) Int
+
+emptyData :: NanpreTable
+emptyData = M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]]
+
+sampleData :: NanpreTable
 sampleData = 
   M.fromList $
     [ ((i,j), (j `mod` 3 * 3 + j `div` 3 + i) `mod` 9 + 1)
     | i <- [0..8], j <- [0..8]
     ]
 
--- id, 問題部、回答例
-sampleDatas :: M.Map Int (M.Map (Int, Int) Int, Maybe (M.Map (Int, Int) Int))
+-- id,  問題部、回答例
+
+sampleDatas :: M.Map Int (NanpreTable, Maybe NanpreTable)
 sampleDatas = M.fromList
-  [(0, (M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]], Nothing))
-  ,(1, (sampleData, Just sampleData))
+  [ (0, (M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]], Nothing))
+  , (1, (sampleData, Just sampleData))
   
   ]

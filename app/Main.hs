@@ -27,7 +27,7 @@ main = do
 
 initWorld :: Int -> IO World
 initWorld r = do
-  pure $ World { table = fst (sampleDatas ! r) , cursor_x = 0, cursor_y = 0 }
+  pure $ World { table = fst (sampleDatas !! r) , cursor_x = 0, cursor_y = 0 }
 -- initWorld = World { table = sampleData , cursor_x = 0, cursor_y = 0 }
 
 renderWorld :: World -> IO Picture
@@ -46,10 +46,10 @@ renderWorld World { table = t,  cursor_x = cx, cursor_y = cy } = do
           [ Translate (500 + 200) (-400) $ Color black $ rectangleWire 400 90] ++
           [ Translate 500 (-425) $ Scale 0.5 0.5 $ Text $ fromString "Random"] ++
           [ Translate (500 + 200) (-300) $ Color black $ rectangleWire 400 90] ++
-          [ Translate 500 (-325) $ Scale 0.5 0.5 $ Text $ fromString "Clear"] ++
+          [ Translate 500 (-325) $ Scale 0.5 0.5 $ Text $ fromString "Clear"]
           -- [ Translate (500 + 100) (-400) $ Color black $ rectangleWire 200 90] ++
           -- [ Translate (500 + 100) (-400) $ Color black $ rectangleWire 200 90] ++
-          []
+          -- ++ []
 
 renderDigit :: Int -> Picture
 renderDigit n = Scale 0.5 0.5 $ Text $ fromString $ checkDigit n
@@ -107,41 +107,55 @@ eventHandler _ w =  pure w
 
 checkTable :: NanpreTable -> Bool
 checkTable t = 
-  let initcount = M.fromList [(i, 0) | i <- [1..9]] :: M.Map Int Int
-      rs = 
-        all (\i -> 
-          all (== 1) $
-          foldr (\j b ->
-            case M.lookup (i,j) t of
-              Just e -> M.update (\n -> Just (n + 1)) e b
-              Nothing -> b)
-          initcount 
-          [0..8]
-        ) [0..8]
-      ps = 
-        all (\j -> 
-          all (== 1) $
-          foldr (\i b ->
-            case M.lookup (i,j) t of
-              Just e -> M.update (\n -> Just (n + 1)) e b
-              Nothing -> b)
-          initcount 
-          [0..8]
-        ) [0..8]
-      gs = 
-        all (\i -> 
-          all (== 1) $
-          foldr (\j b ->
-            case M.lookup (i `mod` 3 * 3 + j `mod` 3 , i `div` 3 * 3 + j `div` 3) t of
-              Just e -> M.update (\n -> Just (n + 1)) e b
-              Nothing -> b)
-          initcount 
-          [0..8]
-        ) [0..8]
-    in 
-      rs && ps && gs
-      
+  checkRaws t && checkColumns t && checkBlocks t
 
+
+-- 入力が不正ならとりあえずFalseを返す
+checkRaw :: NanpreTable -> Int -> Bool
+checkRaw t y 
+  | y `elem` [0..8] =
+      let initCount = M.fromList [(i, 0) | i <- [1..9]] in
+      all ((== 1) :: Int -> Bool)
+        (foldr
+        (\x b -> update (\n -> Just $ n + 1) (t ! (x, y)) b)
+        initCount
+        [0..8])
+  | otherwise = False
+
+checkRaws :: NanpreTable -> Bool
+checkRaws t = 
+  all (checkRaw t) [0..8]
+  
+checkColumn :: NanpreTable -> Int -> Bool
+checkColumn t x
+  | x `elem` [0..8] =
+      let initCount = M.fromList [(i, 0) | i <- [1..9]] in
+      all ((== 1) :: Int -> Bool)
+        (foldr
+        (\y b -> update (\n -> Just $ n + 1) (t ! (x, y)) b)
+        initCount
+        [0..8])
+  | otherwise = False
+  
+checkColumns :: NanpreTable -> Bool
+checkColumns t = 
+  all (checkColumn t) [0..8]
+
+-- x方向に012, y方向に１つ動いて 345, さらに動いて 678
+checkBlock :: NanpreTable -> Int -> Bool
+checkBlock t bi
+  | bi `elem` [0..8] =
+      let initCount = M.fromList [(i, 0) | i <- [1..9]] in
+      all ((== 1) :: Int -> Bool)
+        (foldr
+        (\subi b -> update (\n -> Just $ n + 1) (t ! (bi `mod` 3 * 3 + subi `mod` 3, bi `div` 3 * 3 + subi `div` 3)) b)
+        initCount
+        [0..8])
+  | otherwise = False
+  
+checkBlocks :: NanpreTable -> Bool
+checkBlocks t =
+  all (checkBlock t) [0..8]
 
 tickHandler :: Float -> World -> IO World
 tickHandler _  = pure
@@ -160,9 +174,9 @@ sampleData =
 
 -- id,  問題部、回答例
 
-sampleDatas :: M.Map Int (NanpreTable, Maybe NanpreTable)
-sampleDatas = M.fromList
-  [ (0, (M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]], Nothing))
-  , (1, (sampleData, Just sampleData))
+sampleDatas :: [(NanpreTable, Maybe NanpreTable)]
+sampleDatas =
+  [ (M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]], Nothing)
+  , (sampleData, Just sampleData)
   
   ]

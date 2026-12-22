@@ -10,11 +10,14 @@ import Brillo.Interface.IO.Game (playIO)
 data World = World { table :: M.Map (Int, Int) Int, cursor_x :: Int, cursor_y :: Int }
 
 main :: IO ()
-main = playIO (InWindow (fromString "nanpure simu") (1200, 800) (120,100)) white 30
+main = playIO (InWindow (fromString "nanpure simu") (750, 500) (120,100)) white 30
             initWorld
             renderWorld     
             eventHandler
             tickHandler     
+            
+globalScale :: Float
+globalScale = 0.5
 
 initWorld :: World
 initWorld = World { table = M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]] , cursor_x = 0, cursor_y = 0 }
@@ -23,7 +26,7 @@ initWorld = World { table = M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]] ,
 renderWorld :: World -> IO Picture
 renderWorld World { table = t,  cursor_x = cx, cursor_y = cy } = do
     pure $
-      Translate (-200) 0 $ Scale 0.8 0.8 $ Pictures $
+      Scale globalScale globalScale $ Translate (-250) 0 $ Pictures $
           [Color black $ rectangleSolid 900 900] ++
           -- [ Translate (i * 100 - 400) (j * 100 - 400) Color black $ rectangleWire 100 100 | i <- [0..8], j <- [0..8] ] ++
           [ Translate (i * 100 - 400) (j * 100 - 400) $ Color white $ rectangleSolid 95 95 | i <- [0..8], j <- [0..8] ] ++ 
@@ -32,8 +35,14 @@ renderWorld World { table = t,  cursor_x = cx, cursor_y = cy } = do
           [ Translate (int2Float cx * 100 - 400) (int2Float cy * 100 - 400) $ Color blue $ rectangleSolid 88 88] ++
           [ Translate (int2Float cx * 100 - 400) (int2Float cy * 100 - 400) $ Color white $ rectangleSolid 83 83] ++
           [ Translate (int2Float i * 100 - 425) (int2Float j * 100 - 425) $ renderDigit eij | i <- [0..8], j <- [0..8],  Just eij <- [M.lookup (i,j) t]] ++
-          [ Translate 500 0 $ Scale 0.5 0.5 $ Text $ fromString $ show $ checkTable t]
-        
+          [ Translate 500 0 $ Scale 0.5 0.5 $ Text $ fromString $ show $ checkTable t] ++
+          [ Translate (500 + 200) (-400) $ Color black $ rectangleWire 400 90] ++
+          [ Translate 500 (-425) $ Scale 0.5 0.5 $ Text $ fromString "Random"] ++
+          [ Translate (500 + 200) (-300) $ Color black $ rectangleWire 400 90] ++
+          [ Translate 500 (-325) $ Scale 0.5 0.5 $ Text $ fromString "Clear"] ++
+          -- [ Translate (500 + 100) (-400) $ Color black $ rectangleWire 200 90] ++
+          -- [ Translate (500 + 100) (-400) $ Color black $ rectangleWire 200 90] ++
+          []
 
 renderDigit :: Int -> Picture
 renderDigit n = Scale 0.5 0.5 $ Text $ fromString $ checkDigit n
@@ -46,15 +55,19 @@ checkDigit _ = "\\"
 
 
 eventHandler :: Event -> World -> IO World
-eventHandler (EventKey (MouseButton LeftButton) Down _ (mx, my)) w = do 
-  let mx' = mx + 450 * 0.8 + 200
-      my' = my + 450 * 0.8
-  if mx' < 0 && my' < 0 then pure w
-  else do
-    let mx'' = float2Int $ mx' / (100 * 0.8)
-        my'' = float2Int $ my' / (100 * 0.8)
-    if 9 <= mx'' && 9 <= my'' then pure w
-    else pure $ w {cursor_x = mx'', cursor_y = my''}
+eventHandler (EventKey (MouseButton LeftButton) Down _ (mx, my)) w 
+  | - (700 * globalScale) <= mx && mx < 200 * globalScale &&
+    - (450 * globalScale) <= my && my < (450 * globalScale) = do 
+      let mx' = float2Int $ (mx + 700 * globalScale) / (100 * globalScale)
+          my' = float2Int $ (my + 450 * globalScale) / (100 * globalScale)
+      pure $ w {cursor_x = mx', cursor_y = my'}
+  | 250 * globalScale <= mx && mx < 650 * globalScale &&
+    - (450 * globalScale) <= my && my < - (350 * globalScale) = do 
+      pure $ w { table = sampleData}
+  | 250 * globalScale <= mx && mx < 650 * globalScale &&
+    - (350 * globalScale) <= my && my < - (250 * globalScale) = do 
+      pure $ w { table = M.fromList [((i,j), 0) | i <- [0..8], j <- [0..8]]}
+  | otherwise = pure w
 eventHandler (EventKey (Char c) Down _ _) w@World { table = t, cursor_x = cx, cursor_y = cy } 
   | c == 'd' = pure $ w { cursor_x = min 8 $ cx + 1 }
   | c == 'a' = pure $ w { cursor_x = max 0 $ cx - 1 } 
